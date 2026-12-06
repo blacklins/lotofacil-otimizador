@@ -20,14 +20,14 @@ Não abra o `index.html` diretamente por `file://` para testar o processamento: 
 
 ## Formato do histórico
 
-Um concurso por linha, com o marcador `Números:`:
+Um concurso por linha, no formato:
 
 ```text
+Concurso: 8 | Data: 17/11/2003 | Números: 01 05 06 08 09 10 13 15 16 17 18 19 20 22 25
 Concurso: 3769 | Data: 23/08/2026 | Números: 01 02 03 04 05 09 10 11 15 16 17 21 23 24 25
-Concurso: 3768 | Data: 21/08/2026 | Números: 01 02 03 04 06 07 08 10 11 13 16 17 19 23 25
 ```
 
-O sistema valida 15 números distintos entre 01 e 25 por linha e rejeita identificadores de concurso duplicados. A data é opcional para o cálculo; o parser exige o trecho `Números:` para não confundir datas e número do concurso com dezenas sorteadas.
+O parser espera os três campos em cada linha: `Concurso:`, `Data:` e `Números:`, no padrão mostrado acima. O número do concurso pode ter qualquer quantidade de dígitos (inclusive `8`); a data é validada no formato `DD/MM/AAAA`; e as 15 dezenas devem estar no formato de dois dígitos (`01` a `25`), separadas por espaços. Cada linha precisa conter exatamente 15 dezenas distintas. Identificadores de concurso repetidos são rejeitados. A data e o identificador servem apenas para identificação/validação e nunca entram no cálculo estatístico.
 
 ## Modelo matemático
 

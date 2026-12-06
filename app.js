@@ -44,6 +44,17 @@
     return count;
   }
 
+  function isValidBrazilianDate(value) {
+    const match = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!match) return false;
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = Number(match[3]);
+    if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return day <= daysInMonth;
+  }
+
   function parseHistory(raw) {
     const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     if (!lines.length) throw new Error('Cole ao menos um concurso no campo de histórico.');
@@ -53,21 +64,85 @@
     const errors = [];
 
     lines.forEach((line, index) => {
-      const marker = line.match(/n[uú]meros\s*:\s*(.*)$/i);
-      if (!marker) {
-        errors.push(`Linha ${index + 1}: não encontrei o campo "Números:". Use o formato indicado no exemplo.`);
+      // Formato esperado: Concurso: 8 | Data: 17/11/2003 | Números: 01 05 ... 25
+      // Os campos são reconhecidos pelos rótulos, tolerando espaços ao redor de "|".
+      const fields = { contestId: null, date: null, numberText: null };
+      const parts = line.split('|').map(part => part.trim());
+
+      for (const part of parts) {
+        let match = part.match(/^concurso\s*:\s*(\d+)$/i);
+        if (match) {
+          if (fields.contestId !== null) {
+            errors.push(`Linha ${index + 1}: o campo "Concurso:" aparece mais de uma vez.`);
+            return;
+          }
+          const numericId = Number(match[1]);
+          if (!Number.isSafeInteger(numericId) || numericId < 1) {
+            errors.push(`Linha ${index + 1}: número de concurso inválido.`);
+            return;
+          }
+          fields.contestId = String(numericId);
+          continue;
+        }
+
+        match = part.match(/^data\s*:\s*(\d{2}\/\d{2}\/\d{4})$/i);
+        if (match) {
+          if (fields.date !== null) {
+            errors.push(`Linha ${index + 1}: o campo "Data:" aparece mais de uma vez.`);
+            return;
+          }
+          fields.date = match[1];
+          continue;
+        }
+
+        if (/^data\s*:/i.test(part)) {
+          errors.push(`Linha ${index + 1}: data inválida. Use o formato DD/MM/AAAA, por exemplo 17/11/2003.`);
+          return;
+        }
+
+        match = part.match(/^n[uú]meros\s*:\s*(.*)$/i);
+        if (match) {
+          if (fields.numberText !== null) {
+            errors.push(`Linha ${index + 1}: o campo "Números:" aparece mais de uma vez.`);
+            return;
+          }
+          fields.numberText = match[1].trim();
+          continue;
+        }
+
+        errors.push(`Linha ${index + 1}: campo não reconhecido ("${part}"). Use Concurso: ... | Data: DD/MM/AAAA | Números: ...`);
         return;
       }
-      const prefix = line.slice(0, marker.index);
-      const idMatch = prefix.match(/concurso\s*:\s*(\d+)/i);
-      const contestId = idMatch ? idMatch[1] : null;
-      if (contestId && ids.has(contestId)) {
+
+      if (fields.contestId === null) {
+        errors.push(`Linha ${index + 1}: não encontrei o campo "Concurso:".`);
+        return;
+      }
+      if (fields.date === null) {
+        errors.push(`Linha ${index + 1}: não encontrei o campo "Data:". Use o formato DD/MM/AAAA.`);
+        return;
+      }
+      if (fields.numberText === null) {
+        errors.push(`Linha ${index + 1}: não encontrei o campo "Números:".`);
+        return;
+      }
+      if (!isValidBrazilianDate(fields.date)) {
+        errors.push(`Linha ${index + 1}: a data ${fields.date} não existe no calendário.`);
+        return;
+      }
+
+      const contestId = fields.contestId;
+      if (ids.has(contestId)) {
         errors.push(`Linha ${index + 1}: o concurso ${contestId} está duplicado.`);
         return;
       }
-      if (contestId) ids.add(contestId);
 
-      const tokens = marker[1].match(/\d+/g) || [];
+      // O padrão do histórico usa dezenas com dois dígitos (01 a 25), separadas por espaços.
+      const tokens = fields.numberText ? fields.numberText.split(/\s+/).filter(Boolean) : [];
+      if (tokens.some(token => !/^\d{2}$/.test(token))) {
+        errors.push(`Linha ${index + 1}: use dezenas com dois dígitos (01 a 25), separadas por espaços.`);
+        return;
+      }
       const nums = tokens.map(Number);
       if (nums.length !== PICK) {
         errors.push(`Linha ${index + 1}: encontrei ${nums.length} números; cada concurso precisa ter exatamente 15.`);
@@ -80,12 +155,14 @@
       }
       const invalid = nums.find(n => !Number.isInteger(n) || n < 1 || n > N_NUMBERS);
       if (invalid !== undefined) {
-        errors.push(`Linha ${index + 1}: o número ${invalid} está fora do intervalo de 01 a 25.`);
+        errors.push(`Linha ${index + 1}: o número ${String(invalid).padStart(2, '0')} está fora do intervalo de 01 a 25.`);
         return;
       }
+
+      ids.add(contestId);
       let mask = 0;
       nums.forEach(n => { mask |= (1 << (n - 1)); });
-      draws.push({ id: contestId, mask, nums: nums.slice().sort((a, b) => a - b) });
+      draws.push({ id: contestId, date: fields.date, mask, nums: nums.slice().sort((a, b) => a - b) });
     });
 
     if (errors.length) throw new Error(errors.slice(0, 8).join('\n') + (errors.length > 8 ? `\n... e mais ${errors.length - 8} erro(s).` : ''));
