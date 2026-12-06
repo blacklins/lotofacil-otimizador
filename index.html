@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Geração de uma carteira de 10 jogos da Lotofácil por otimização de cobertura probabilística.">
+  <title>Lotofácil — Otimizador de 10 jogos</title>
+  <style>
+    :root { color-scheme: dark; --bg:#0b1020; --panel:#121a2e; --panel2:#17223a; --text:#edf2ff; --muted:#aab6d1; --line:#2b3855; --accent:#7dd3fc; --accent2:#a7f3d0; --warn:#fcd34d; --bad:#fca5a5; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:radial-gradient(circle at 15% -10%, #1b2b4a 0, transparent 38%), var(--bg); color:var(--text); font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; }
+    main { width:min(1120px, calc(100% - 32px)); margin:36px auto 64px; }
+    header { margin-bottom:24px; }
+    .eyebrow { color:var(--accent); text-transform:uppercase; letter-spacing:.13em; font-size:12px; font-weight:750; }
+    h1 { margin:8px 0; font-size:clamp(28px,4vw,42px); line-height:1.12; letter-spacing:-.035em; }
+    .lead { max-width:850px; color:var(--muted); margin:0; }
+    .panel { background:linear-gradient(180deg, rgba(23,34,58,.96), rgba(18,26,46,.98)); border:1px solid var(--line); border-radius:18px; padding:22px; margin:18px 0; box-shadow:0 18px 50px rgba(0,0,0,.18); }
+    h2 { margin:0 0 12px; font-size:20px; }
+    .sub { color:var(--muted); margin:0 0 16px; }
+    textarea { display:block; width:100%; min-height:250px; resize:vertical; border:1px solid #3a4968; border-radius:12px; padding:14px; background:#0a1121; color:var(--text); font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace; outline:none; }
+    textarea:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(125,211,252,.12); }
+    .actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:14px; }
+    button { border:0; border-radius:10px; padding:12px 18px; font-weight:750; cursor:pointer; transition:transform .12s, opacity .12s; }
+    button:hover:not(:disabled) { transform:translateY(-1px); }
+    button:disabled { opacity:.55; cursor:wait; }
+    .primary { background:var(--accent); color:#082032; }
+    .secondary { background:#263653; color:var(--text); border:1px solid #405171; }
+    .status { color:var(--muted); min-height:24px; margin-top:12px; font-size:13px; }
+    .error { color:var(--bad); white-space:pre-line; }
+    .notice { border-left:3px solid var(--warn); padding:10px 13px; background:rgba(252,211,77,.07); color:#fce7a4; border-radius:0 9px 9px 0; font-size:13px; margin-top:16px; }
+    .results { display:none; }
+    .games { display:grid; grid-template-columns:repeat(auto-fit,minmax(205px,1fr)); gap:12px; }
+    .game { background:#0c1426; border:1px solid #2d3b58; border-radius:13px; padding:14px; }
+    .game h3 { margin:0 0 12px; color:var(--accent2); font-size:14px; }
+    .balls { display:flex; flex-wrap:wrap; gap:6px; }
+    .ball { width:31px; height:31px; display:grid; place-items:center; border-radius:50%; background:#e5f3ff; color:#10243c; font-size:12px; font-weight:800; }
+    .game-actions { display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px; }
+    .game-actions button { padding:7px 10px; font-size:12px; }
+    .metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:10px; }
+    .metric { background:#0c1426; border:1px solid #2d3b58; border-radius:12px; padding:13px; }
+    .metric .label { display:block; color:var(--muted); font-size:12px; }
+    .metric strong { display:block; font-size:23px; margin-top:4px; font-variant-numeric:tabular-nums; }
+    .metric small { color:var(--muted); }
+    .table-wrap { overflow-x:auto; }
+    table { border-collapse:collapse; width:100%; min-width:560px; }
+    th,td { padding:9px 11px; border-bottom:1px solid var(--line); text-align:right; font-variant-numeric:tabular-nums; }
+    th { color:var(--muted); font-size:12px; font-weight:700; }
+    th:first-child,td:first-child { text-align:left; }
+    .formula { padding:12px 14px; background:#0a1121; border-radius:10px; overflow-x:auto; font:13px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace; color:#dbeafe; }
+    details { margin-top:14px; border-top:1px solid var(--line); padding-top:12px; }
+    summary { cursor:pointer; font-weight:700; }
+    .small { color:var(--muted); font-size:13px; }
+    .pill { display:inline-block; border:1px solid #3a506e; border-radius:99px; padding:3px 9px; color:#c9d8f2; font-size:11px; }
+    footer { color:var(--muted); font-size:12px; text-align:center; margin-top:28px; }
+    @media(max-width:640px) { main{width:min(100% - 20px,1120px);margin:22px auto 40px}.panel{padding:16px}.ball{width:29px;height:29px} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">Modelo estatístico · Otimização combinatória</div>
+    <h1>Lotofácil — carteira de 10 jogos</h1>
+    <p class="lead">Cole o histórico dos concursos. O sistema estima pesos estatísticos para os 25 números e seleciona 10 jogos distintos para maximizar a cobertura esperada do melhor jogo da carteira.</p>
+  </header>
+
+  <section class="panel">
+    <h2>1. Histórico dos concursos</h2>
+    <p class="sub">Cole um concurso por linha. O sistema utiliza somente os 15 números após “Números:” para o cálculo; número e data do concurso servem apenas para identificação.</p>
+    <textarea id="history" spellcheck="false" placeholder="Concurso: 3769 | Data: 23/08/2026 | Números: 01 02 03 04 05 09 10 11 15 16 17 21 23 24 25"></textarea>
+    <div class="actions">
+      <button id="generate" class="primary" type="button">Gerar 10 jogos</button>
+      <button id="clear" class="secondary" type="button">Limpar histórico e resultados</button>
+      <span class="pill">Processamento local no navegador</span>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <div class="notice">Importante: o site não salva o histórico. Não há banco de dados, localStorage, cookies, API ou envio dos concursos. Ao atualizar/fechar a página, será necessário colar o histórico novamente.</div>
+  </section>
+
+  <section id="results" class="results">
+    <section class="panel">
+      <h2>2. Os 10 jogos calculados</h2>
+      <p class="sub" id="result-caption"></p>
+      <div id="games" class="games"></div>
+      <div class="actions"><button id="copy-all" class="secondary" type="button">Copiar os 10 jogos</button></div>
+    </section>
+
+    <section class="panel">
+      <h2>3. Validação matemática da carteira</h2>
+      <p class="sub">A avaliação abaixo percorre exaustivamente todas as 3.268.760 combinações possíveis de 15 números. Não é uma simulação aleatória.</p>
+      <div class="metrics" id="metrics"></div>
+      <details>
+        <summary>Comparação com sorteio uniforme</summary>
+        <p class="small">“Modelo histórico” usa a distribuição estimada a partir dos concursos colados. “Uniforme” considera todas as combinações igualmente prováveis, como em um sorteio perfeitamente aleatório.</p>
+        <div class="table-wrap"><table id="comparison"></table></div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <h2>4. Estimativas dos 25 números</h2>
+      <p class="sub">Probabilidade marginal estimada de cada número aparecer, segundo o modelo ajustado ao histórico. A soma dessas 25 probabilidades é 15, pois cada sorteio contém exatamente 15 números.</p>
+      <div class="table-wrap"><table id="ranking"></table></div>
+    </section>
+
+    <section class="panel">
+      <h2>5. Como o cálculo funciona</h2>
+      <p class="small">O modelo estima pesos individuais por máxima verossimilhança penalizada. Para uma combinação D com 15 dezenas:</p>
+      <div class="formula">P̂(D | H) = exp(Σᵢ∈D θᵢ) / Z(θ)<br>Z(θ) = Σₐ:|A|=15 exp(Σᵢ∈A θᵢ)</div>
+      <p class="small">A carteira é escolhida para maximizar a esperança do maior número de acertos entre os 10 jogos:</p>
+      <div class="formula">max Σᴅ P̂(D | H) · maxⱼ |Gⱼ ∩ D|</div>
+      <p class="small">A busca dos jogos usa um procedimento guloso determinístico sobre um conjunto de candidatos construído a partir do ranking estimado, com avaliação por cenários probabilísticos determinísticos. Ao final, a carteira escolhida é pontuada exatamente sobre todo o espaço amostral. Isso não garante o ótimo global entre todas as possíveis carteiras.</p>
+      <p class="small">Regularização usada: λ = 1,0. Ela reduz estimativas extremas. O valor é um parâmetro inicial de modelagem, não uma constante universal; deve ser avaliado por backtesting cronológico antes de qualquer conclusão sobre vantagem preditiva.</p>
+    </section>
+  </section>
+  <footer>Ferramenta experimental de análise estatística. Não prevê sorteios nem garante premiações.</footer>
+</main>
+<script src="app.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const history = $('history');
+  const generateButton = $('generate');
+  const clearButton = $('clear');
+  let lastResult = null;
+
+  function pct(x) { return (100 * x).toFixed(4).replace('.', ',') + '%'; }
+  function dec(x, digits=4) { return x.toFixed(digits).replace('.', ','); }
+  function showStatus(message, isError=false) {
+    const el = $('status');
+    el.textContent = message;
+    el.className = 'status' + (isError ? ' error' : '');
+  }
+  function makeBall(n) { return `<span class="ball">${String(n).padStart(2,'0')}</span>`; }
+
+  function render(result) {
+    lastResult = result;
+    $('results').style.display = 'block';
+    $('result-caption').textContent = `${result.drawCount.toLocaleString('pt-BR')} concursos válidos analisados · 10 jogos distintos · ${result.model.candidateCount} candidatos avaliados · ${result.model.scenarioCount.toLocaleString('pt-BR')} cenários determinísticos na etapa de busca.`;
+    $('games').innerHTML = result.games.map(game => `
+      <article class="game">
+        <h3>Jogo ${String(game.index).padStart(2,'0')}</h3>
+        <div class="balls">${game.numbers.map(makeBall).join('')}</div>
+        <div class="game-actions"><span class="small">15 dezenas</span><button class="secondary copy-one" data-game="${game.index - 1}" type="button">Copiar jogo</button></div>
+      </article>`).join('');
+
+    const ev = result.evaluation;
+    const metrics = [
+      ['Média do melhor jogo', `${dec(ev.modelExpectedBest, 5)} acertos`, 'Esperança segundo o modelo histórico'],
+      ['Média no cenário uniforme', `${dec(ev.uniformExpectedBest, 5)} acertos`, 'Referência sem vantagem histórica'],
+      ['Chance de ao menos 11', pct(ev.modelThresholds[11]), 'Pelo menos um dos 10 jogos'],
+      ['Chance de ao menos 13', pct(ev.modelThresholds[13]), 'Pelo menos um dos 10 jogos'],
+      ['Chance de ao menos 14', pct(ev.modelThresholds[14]), 'Pelo menos um dos 10 jogos'],
+      ['Chance de 15 pontos', pct(ev.modelThresholds[15]), 'Pelo menos um dos 10 jogos']
+    ];
+    $('metrics').innerHTML = metrics.map(m => `<div class="metric"><span class="label">${m[0]}</span><strong>${m[1]}</strong><small>${m[2]}</small></div>`).join('');
+
+    const rows = [11,12,13,14,15].map(k => `<tr><td>Ao menos ${k} acertos</td><td>${pct(ev.modelThresholds[k])}</td><td>${pct(ev.uniformThresholds[k])}</td></tr>`).join('');
+    $('comparison').innerHTML = `<thead><tr><th>Evento</th><th>Modelo histórico</th><th>Sorteio uniforme</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Média do melhor jogo</td><td>${dec(ev.modelExpectedBest,5)}</td><td>${dec(ev.uniformExpectedBest,5)}</td></tr></tfoot>`;
+
+    $('ranking').innerHTML = `<thead><tr><th>Posição</th><th>Número</th><th>Vezes no histórico</th><th>Frequência observada</th><th>Probabilidade estimada</th></tr></thead><tbody>${result.ranked.map((r,i)=>`<tr><td>${i+1}º</td><td>${String(r.number).padStart(2,'0')}</td><td>${r.observed}</td><td>${pct(r.observedRate)}</td><td>${pct(r.estimatedProbability)}</td></tr>`).join('')}</tbody>`;
+    $('results').scrollIntoView({ behavior:'smooth', block:'start' });
+  }
+
+  generateButton.addEventListener('click', () => {
+    const raw = history.value;
+    if (!raw.trim()) { showStatus('Cole o histórico antes de gerar os jogos.', true); return; }
+    generateButton.disabled = true;
+    clearButton.disabled = true;
+    showStatus('Iniciando os cálculos...');
+    $('results').style.display = 'none';
+    // Cálculo pesado fora do fio principal para manter a interface responsiva.
+    const workerSource = `
+      importScripts(${JSON.stringify(new URL('app.js', location.href).href)});
+      self.onmessage = function(event) {
+        try {
+          const result = self.LotoCore.generate(event.data, info => self.postMessage({type:'progress', info}));
+          self.postMessage({type:'done', result});
+        } catch (error) { self.postMessage({type:'error', message:error && error.message ? error.message : String(error)}); }
+      };
+    `;
+    const blob = new Blob([workerSource], { type:'text/javascript' });
+    const workerUrl = URL.createObjectURL(blob);
+    const worker = new Worker(workerUrl);
+    worker.onmessage = event => {
+      const data = event.data;
+      if (data.type === 'progress') showStatus(data.info.message);
+      if (data.type === 'done') {
+        render(data.result);
+        showStatus(`Concluído. Foram avaliadas exatamente ${data.result.evaluation.totalOutcomes.toLocaleString('pt-BR')} combinações possíveis para validar a carteira.`);
+        worker.terminate(); URL.revokeObjectURL(workerUrl);
+        generateButton.disabled = false; clearButton.disabled = false;
+      }
+      if (data.type === 'error') {
+        showStatus(data.message, true);
+        worker.terminate(); URL.revokeObjectURL(workerUrl);
+        generateButton.disabled = false; clearButton.disabled = false;
+      }
+    };
+    worker.onerror = event => {
+      showStatus('Ocorreu uma falha no processamento. Confira o histórico e tente novamente. ' + (event.message || ''), true);
+      worker.terminate(); URL.revokeObjectURL(workerUrl);
+      generateButton.disabled = false; clearButton.disabled = false;
+    };
+    worker.postMessage(raw);
+  });
+
+  $('games').addEventListener('click', event => {
+    const button = event.target.closest('.copy-one');
+    if (!button || !lastResult) return;
+    const game = lastResult.games[Number(button.dataset.game)];
+    navigator.clipboard.writeText(game.numbers.map(n=>String(n).padStart(2,'0')).join(' '))
+      .then(()=>showStatus(`Jogo ${game.index} copiado.`))
+      .catch(()=>showStatus('Não foi possível acessar a área de transferência neste navegador.', true));
+  });
+  $('copy-all').addEventListener('click', () => {
+    if (!lastResult) return;
+    const text = lastResult.games.map(g=>`Jogo ${g.index}: ${g.numbers.map(n=>String(n).padStart(2,'0')).join(' ')}`).join('\n');
+    navigator.clipboard.writeText(text)
+      .then(()=>showStatus('Os 10 jogos foram copiados.'))
+      .catch(()=>showStatus('Não foi possível acessar a área de transferência neste navegador.', true));
+  });
+  clearButton.addEventListener('click', () => {
+    history.value = '';
+    lastResult = null;
+    $('results').style.display = 'none';
+    showStatus('Histórico e resultados removidos da página.');
+    history.focus();
+  });
+})();
+</script>
+</body>
+</html>
